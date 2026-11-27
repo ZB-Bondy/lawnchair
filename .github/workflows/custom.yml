@@ -1,0 +1,53 @@
+name: Custom build
+
+on:
+  push:
+    branches: [ zb ]
+    paths-ignore: [ '**.md' ]
+  workflow_dispatch:
+
+concurrency:
+  group: custom-build
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+      - uses: actions/setup-java@v6
+        with:
+          distribution: 'zulu'
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Write sign info
+        env:
+          KEYSTORE: ${{ secrets.KEYSTORE }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          test -n "$KEYSTORE" || { echo "::error::KEYSTORE secret missing"; exit 1; }
+          echo "$KEYSTORE" | base64 --decode > "$GITHUB_WORKSPACE/key.jks"
+          {
+            echo "storePassword=$KEYSTORE_PASSWORD"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "keyPassword=$KEY_PASSWORD"
+            echo "storeFile=$GITHUB_WORKSPACE/key.jks"
+          } > keystore.properties
+      - name: Build APK
+        run: ./gradlew assembleLawnWithQuickstepCustomRelease
+      - name: Publish as rolling release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          APK=$(find build/outputs/apk -name '*.apk' | head -1)
+          cp "$APK" Lawnchair-custom.apk
+          sha256sum Lawnchair-custom.apk
+          gh release delete custom-latest -y --cleanup-tag || true
+          gh release create custom-latest Lawnchair-custom.apk --prerelease \
+            --title "Custom build $(date -u +%F' '%H:%M)" --notes "Built from ${GITHUB_SHA::8}"

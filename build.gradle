@@ -276,6 +276,12 @@ android {
             dimension "channel"
         }
 
+        custom {
+            // ZB-Bondy personal build: installs alongside the official channels
+            applicationId 'app.lawnchair.custom'
+            dimension "channel"
+        }
+
         play {
             applicationId "app.lawnchair.play"
             dimension "channel"
@@ -333,6 +339,10 @@ android {
         }
 
         lawnWithQuickstepPlay {
+            manifest.srcFile "quickstep/AndroidManifest-launcher.xml"
+        }
+
+        lawnWithQuickstepCustom {
             manifest.srcFile "quickstep/AndroidManifest-launcher.xml"
         }
 
