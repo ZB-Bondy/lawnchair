@@ -11,6 +11,7 @@ import android.view.ViewGroup
 import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
 import app.lawnchair.launcher
+import app.lawnchair.search.algorithms.OpenedHistory
 import app.lawnchair.search.adapter.SearchTargetCompat
 import app.lawnchair.util.runOnMainThread
 import com.android.launcher3.BubbleTextView
@@ -93,6 +94,7 @@ class SearchResultIcon(context: Context, attrs: AttributeSet?) :
     override val titleText: CharSequence? get() = text
 
     override fun launch(): Boolean {
+        OpenedHistory.onOpened(context, boundId)
         ItemClickHandler.INSTANCE.onClick(this)
         return true
     }
@@ -234,6 +236,7 @@ class SearchResultIcon(context: Context, attrs: AttributeSet?) :
     }
 
     override fun onClick(v: View) {
+        OpenedHistory.onOpened(context, boundId)
         ItemClickHandler.INSTANCE.onClick(v)
     }
 

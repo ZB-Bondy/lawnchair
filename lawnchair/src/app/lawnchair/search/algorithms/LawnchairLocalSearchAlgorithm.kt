@@ -90,6 +90,7 @@ class LawnchairLocalSearchAlgorithm(context: Context) : LawnchairSearchAlgorithm
 
                     val allResults = appResults + shortcutResults + (calcResult ?: emptyList()) + nonAppResults + generateActionResults(query)
 
+                    OpenedHistory.index(context, allResults)
                     val searchTargets = translateToSearchTargets(allResults)
                     setFirstItemQuickLaunch(searchTargets)
                     val adapterItems = transformSearchResults(searchTargets)
@@ -108,17 +109,25 @@ class LawnchairLocalSearchAlgorithm(context: Context) : LawnchairSearchAlgorithm
         val prefs = PreferenceManager.getInstance(context)
         val historyEnabled = prefs.searchResulRecentSuggestion.get()
 
-        if (!historyEnabled) {
-            callback.clearSearchResult()
-        } else {
+        modelRetryJob = appState.model.runWhenModelLoaded(coroutineScope) { apps ->
+            currentJob?.cancel()
             currentJob = coroutineScope.launch {
-                val prefs2 = PreferenceManager2.getInstance(context)
-                val maxHistory = prefs2.maxRecentResultCount.firstCached()
+                // Lawnchair custom: apps/settings opened from search come first.
+                val opened = OpenedHistory.recall(context, apps.data)
+                val historyResults = if (historyEnabled) {
+                    val maxHistory = PreferenceManager2.getInstance(context).maxRecentResultCount.firstCached()
+                    historySearchProvider.getRecentKeywords(context, maxHistory)
+                } else {
+                    emptyList()
+                }
 
-                val historyResults = historySearchProvider.getRecentKeywords(context, maxHistory)
+                if (opened.isEmpty() && !historyEnabled) {
+                    withContext(Dispatchers.Main) { callback.clearSearchResult() }
+                    return@launch
+                }
 
-                val resultsToTranslate = if (historyResults.isNotEmpty()) {
-                    historyResults + listOf(SearchResult.Action.SearchSettings)
+                val resultsToTranslate = if (opened.isNotEmpty() || historyResults.isNotEmpty()) {
+                    opened + historyResults + listOf(SearchResult.Action.SearchSettings)
                 } else {
                     listOf(
                         SearchResult.Action.EmptyState(
