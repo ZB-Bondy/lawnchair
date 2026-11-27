@@ -233,6 +233,35 @@ public class AllAppsTransitionController
      * @see #setState(LauncherState)
      * @see #setStateWithAnimation(LauncherState, StateAnimationConfig, PendingAnimation)
      */
+    // Lawnchair custom: when search is opened by the "Open app search" gesture, the panel drops in
+    // from the top (fade + grow) instead of sliding up, and rises away the same way on close.
+    private boolean mDropFromTop;
+
+    public void setDropFromTop(boolean dropFromTop) {
+        mDropFromTop = dropFromTop;
+    }
+
+    private void applyDropFromTop(float progress) {
+        if (mAppsView == null) return;
+        if (progress >= 1f) {                         // fully closed: back to stock values
+            mDropFromTop = false;
+            getAppsViewPullbackAlpha().setValue(1f);
+            mAppsView.setScaleX(1f);
+            mAppsView.setScaleY(1f);
+            return;
+        }
+        float drop = Math.min(mShiftRange * 0.40f, 1300f);
+        float open = 1f - progress;                   // 0 closed -> 1 open
+        float eased = open * open * (3f - 2f * open); // smoothstep
+        getAppsViewProgressTranslationY().setValue(-progress * progress * drop);
+        getAppsViewPullbackAlpha().setValue(eased);
+        float scale = 0.80f + 0.20f * eased;
+        mAppsView.setPivotX(mAppsView.getWidth() / 2f);
+        mAppsView.setPivotY(0f);
+        mAppsView.setScaleX(scale);
+        mAppsView.setScaleY(scale);
+    }
+
     public void setProgress(float progress) {
         mProgress = progress;
         boolean fromBackground =
@@ -240,6 +269,7 @@ public class AllAppsTransitionController
         // Allow apps panel to shift the full screen if coming from another app.
         float shiftRange = fromBackground ? mLauncher.getDeviceProfile().getDeviceProperties().getHeightPx() : mShiftRange;
         getAppsViewProgressTranslationY().setValue(mProgress * shiftRange);
+        if (mDropFromTop) applyDropFromTop(progress);
         mLauncher.onAllAppsTransition(1 - progress);
 
         boolean hasScrim = progress < NAV_BAR_COLOR_FORCE_UPDATE_THRESHOLD

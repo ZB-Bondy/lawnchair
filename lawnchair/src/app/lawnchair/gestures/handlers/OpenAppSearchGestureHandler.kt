@@ -10,6 +10,7 @@ class OpenAppSearchGestureHandler(context: Context) : GestureHandler(context) {
         val searchUiManager = launcher.appsView.searchUiManager
         searchUiManager.setDirectFocus(true)
         searchUiManager.editText?.showKeyboard()
+        launcher.allAppsController.setDropFromTop(true)
         launcher.animateToAllApps()
     }
 }
