@@ -301,8 +301,10 @@ class LawnchairLauncher : QuickstepLauncher() {
         val searchInput = mAppsView?.searchUiManager?.editText
         val isSearching = mAppsView?.isSearching == true || searchInput?.hasFocus() == true
         if (isSearching) {
-            mAppsView?.searchUiManager?.resetSearch()
-            allAppsController.animateAllAppsToNoScale()
+            // Back from search goes straight Home. The search is left as-is while the drawer
+            // closes (resetting it here animates results -> A-Z list mid-close); Launcher resets
+            // the apps view in onStateSetEnd once it's offscreen.
+            stateManager.goToState(LauncherState.NORMAL, true)
         } else {
             super.onStateBack()
         }
