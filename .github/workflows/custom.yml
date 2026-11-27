@@ -32,6 +32,10 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           test -n "$KEYSTORE" || { echo "::error::KEYSTORE secret missing"; exit 1; }
+          # secrets may carry a trailing newline from the file they were set from
+          KEYSTORE_PASSWORD=$(printf %s "$KEYSTORE_PASSWORD" | tr -d '\r\n')
+          KEY_PASSWORD=$(printf %s "$KEY_PASSWORD" | tr -d '\r\n')
+          KEY_ALIAS=$(printf %s "$KEY_ALIAS" | tr -d '\r\n')
           echo "$KEYSTORE" | base64 --decode > "$GITHUB_WORKSPACE/key.jks"
           {
             echo "storePassword=$KEYSTORE_PASSWORD"
