@@ -42,6 +42,9 @@ class VerticalSwipeTouchController(
 
     // LC: a touch that starts on a paged dock belongs to the pager while it is mostly horizontal.
     private val touchSlop = ViewConfiguration.get(launcher).scaledTouchSlop
+    // ZB: a vertical gesture must travel this far before velocity can trigger it, so a quick
+    // flick that happens to move down (thumb arc) can't fire the swipe-down action.
+    private val minVerticalDistance = MIN_VERTICAL_DISTANCE_DP * launcher.resources.displayMetrics.density
     private var downOnPagedDock = false
     private var downX = 0f
     private var downY = 0f
@@ -126,7 +129,13 @@ class VerticalSwipeTouchController(
     override fun onDrag(displacement: PointF, motionEvent: MotionEvent): Boolean {
         if (triggered) return true
         val velocity = computeVelocity(displacement.y - currentDisplacement, motionEvent.eventTime)
-        if (velocity.absoluteValue > TRIGGER_VELOCITY) {
+        // ZB: only a committed, mostly-vertical swipe counts. Stock code ignored displacement.x,
+        // so any arc with a downward component fired search. Not latching on reject lets a swipe
+        // that starts diagonal and straightens out still trigger on a later frame.
+        val dx = displacement.x.absoluteValue
+        val dy = displacement.y.absoluteValue
+        val predominantlyVertical = dy >= minVerticalDistance && dx <= dy * MAX_HORIZONTAL_RATIO
+        if (predominantlyVertical && velocity.absoluteValue > TRIGGER_VELOCITY) {
             triggered = true
             val effectivePointerCount = if (maxPointerCount >= 2) 2 else pointerCount
             if (velocity < 0) {
@@ -200,5 +209,10 @@ class VerticalSwipeTouchController(
     companion object {
         private const val SCROLL_VELOCITY_DAMPENING_RC = 1000f / (2f * Math.PI.toFloat() * 10f)
         private const val TRIGGER_VELOCITY = 2.25f
+
+        // ZB: horizontal travel may be at most this fraction of vertical travel (~37° cone
+        // around vertical). Lower = stricter; 0.5 is ~27°.
+        private const val MAX_HORIZONTAL_RATIO = 0.75f
+        private const val MIN_VERTICAL_DISTANCE_DP = 32f
     }
 }
