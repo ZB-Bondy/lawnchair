@@ -219,6 +219,12 @@ public class AllAppsState extends LauncherState {
         } else {
             backgroundColor = ColorTokens.AllAppsScrimColor.resolveColor(launcher);
         }
+        // Lawnchair custom: while the liquid-glass sheet is up, its tint is this colour and the
+        // scrim itself stays transparent.
+        if (app.lawnchair.glass.GlassSearch.isActive()) {
+            app.lawnchair.glass.GlassSearch.setTint(backgroundColor);
+            return new ScrimColors(Color.TRANSPARENT, Color.TRANSPARENT);
+        }
         return new ScrimColors(backgroundColor, /* foregroundColor */ Color.TRANSPARENT);
     }
 }

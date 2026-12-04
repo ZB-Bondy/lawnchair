@@ -1,0 +1,113 @@
+// glass_sheet.agsl — "seamless" liquid-glass sheet behind Lawnchair's search.
+// Same wild ingredients as `crazy` (wavy liquid front, deep bend, colour split, magnifying slab,
+// jelly), but with NO hard line where the glass meets the home screen.
+//
+// Inspiration:
+//   * Prismal (styropyr0/Prismal, TECHNICAL.md): a circular-arc height profile, h = sqrt(2s - s^2),
+//     which is exactly 0 at the silhouette. Refraction scales with the height, so the bend is 0 at
+//     the boundary and grows inward. Content just inside the edge then matches the content just
+//     outside, and no seam can show.
+//   * Progressive blur (iOS sheets, Backpack's AGSL progressive blur): the frost ramps in from sharp
+//     over a distance, so the blur has no cut-off line either.
+// Every term that changes the picture (bend, colour split, blur, tint, saturation, slab
+// magnification, highlight) is weighted to be 0 at sd = 0. The front reads as a wave of liquid
+// rolling down, not as a sheet with an edge.
+//
+//   sharp   : still snapshot of the home screen (wallpaper + icons), screen-aligned
+//   frosted : same snapshot, pre-blurred once per open
+// Every numeric key in glass.json is passed to the uniform of the same name.
+// Output is premultiplied alpha.
+
+uniform shader sharp;
+uniform shader frosted;
+uniform float2 iResolution;   // view size px
+uniform float4 sheet;         // sheet left, top, right, bottom (px)
+uniform float2 lightDir;      // unit vector toward the light; the module sets it per path
+uniform float  time;          // seconds
+uniform float  cornerRadius;
+uniform float  edgeThickness; // px: depth of the curved lens band behind the front
+uniform float  displacement;  // px: peak bend inside the band (0 at the front itself)
+uniform float  aberration;    // chromatic split, follows the bend
+uniform float  specIntensity; // soft sheen on the curved band (never a line)
+uniform float  specPower;
+uniform float  feather;       // px: frost/tint ramp-in distance behind the front
+uniform float4 tintColor;     // theme surface colour (rgb used)
+uniform float  tintAmount;
+uniform float  saturation;
+uniform float  waveAmp;       // px: liquid front wave height
+uniform float  waveFreq;      // waves per px along the front
+uniform float  waveSpeed;     // wave travel speed
+uniform float  bulge;         // slab magnification toward the centre
+uniform float  bodyAberration;// chromatic split inside the slab
+uniform float  jelly;         // set by the module: wobble after opening
+uniform float  motion;        // set by the module: 0..1 sheet speed
+uniform float  touchX;        // set by the module: x of the finger / tap point (px)
+uniform float  drop;          // set by the module: px the front sags at touchX (+ down, - up)
+uniform float  dropWidth;     // px: width of the drop (gaussian sigma-ish)
+
+float sdRoundRect(float2 p, float2 b, float r) {
+    float2 q = abs(p) - (b - r);
+    return min(max(q.x, q.y), 0.0) + length(max(q, float2(0.0))) - r;
+}
+
+float sheetSd(float2 fc) {
+    float2 c  = float2((sheet.x + sheet.z) * 0.5, (sheet.y + sheet.w) * 0.5);
+    float2 hs = float2((sheet.z - sheet.x) * 0.5, (sheet.w - sheet.y) * 0.5);
+    float r = min(cornerRadius, min(hs.x, hs.y));
+    float k = waveFreq * 6.2831853;
+    float wave = waveAmp * (1.0 + 2.0 * motion) * (0.65 * sin(fc.x * k + time * waveSpeed)
+                          + 0.35 * sin(fc.x * k * 2.3 - time * waveSpeed * 1.7));
+    float u = (fc.x - touchX) / dropWidth;
+    float d = drop * exp(-u * u);                       // the liquid drop under the finger / tap
+    return sdRoundRect(fc - c - float2(0.0, wave + d), hs, r);
+}
+
+float3 sat(float3 c, float s) {
+    float l = dot(c, float3(0.2126, 0.7152, 0.0722));
+    return clamp(mix(float3(l), c, s), 0.0, 1.0);
+}
+
+half4 main(float2 fragCoord) {
+    float sd = sheetSd(fragCoord);
+    if (sd >= 0.0) return half4(0.0);   // nothing outside; inside it is continuous at sd = 0
+
+    float2 g = float2(sheetSd(fragCoord + float2(1.0, 0.0)) - sheetSd(fragCoord - float2(1.0, 0.0)),
+                      sheetSd(fragCoord + float2(0.0, 1.0)) - sheetSd(fragCoord - float2(0.0, 1.0)));
+    float gl = length(g);
+    float2 n = gl > 0.0001 ? g / gl : float2(0.0);
+    float depth = -sd / max(gl * 0.5, 0.5);           // true distance even on the drop's slopes
+    float s = clamp(depth / (edgeThickness * (1.0 + 0.6 * motion)), 0.0, 1.0);   // band stretches while moving
+    float h = sqrt(max(0.0, 2.0 * s - s * s));          // circular arc: 0 at front, 1 at band end
+    // Lens bend: 0 at the front, peaks inside the band, eases back to 0 where the flat glass starts.
+    float sb = sin(3.14159265 * s);
+    float bend = sb * sb;                                // eases in from 0 (no fold at the front), peaks mid-band
+    float soft = smoothstep(0.0, 1.0, clamp(depth / max(feather, 1.0), 0.0, 1.0));
+
+    float2 dir = n * (displacement * (1.0 + 0.5 * motion) * bend);
+    float a = aberration * bend;
+    float3 bent = float3(
+        sharp.eval(fragCoord - dir).r,
+        sharp.eval(fragCoord - dir * (1.0 - 0.05 * a)).g,
+        sharp.eval(fragCoord - dir * (1.0 - 0.10 * a)).b);
+
+    // Slab magnification, faded in with the frost so it is 0 at the front too.
+    float2 centre = iResolution * 0.5;
+    float2 q = (fragCoord - centre) / centre;
+    float2 mag = (fragCoord - centre) * (bulge * (1.0 + jelly) * (1.0 - 0.5 * dot(q, q))) * soft;
+    float2 bs = fragCoord - mag - dir;
+    float3 body = float3(
+        frosted.eval(bs).r,
+        frosted.eval(bs + mag * 0.04 * bodyAberration).g,
+        frosted.eval(bs + mag * 0.08 * bodyAberration).b);
+
+    // Progressive frost: sharp (bent) at the front -> frosted slab deeper in.
+    float3 col = mix(bent, body, soft);
+    col = sat(col, mix(1.0, saturation, soft));
+    col = mix(col, tintColor.rgb, tintAmount * soft);
+
+    // Sheen: light sliding across the curved band, brightest mid-band, 0 at the front.
+    float facing = pow(max(dot(n, lightDir), 0.0), specPower);
+    col += facing * bend * bend * 0.6 * specIntensity;
+
+    return half4(half3(clamp(col, 0.0, 1.0)), 1.0);
+}

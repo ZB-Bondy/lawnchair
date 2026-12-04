@@ -204,6 +204,11 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
     protected SearchAdapterProvider<?> mMainAdapterProvider;
     private View mBottomSheetHandleArea;
     private View mBottomSheetHandle;
+
+    /** Lawnchair custom: hidden while the liquid-glass sheet is up. */
+    public View getBottomSheetHandle() {
+        return mBottomSheetHandle;
+    }
     private boolean mHasWorkApps;
     private boolean mHasPrivateApps;
     private float[] mBottomSheetCornerRadii;
@@ -1655,6 +1660,8 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
     @Override
     public void drawOnScrimWithScaleAndBottomOffset(
             Canvas canvas, float scale, @Px int bottomOffsetPx) {
+        // Lawnchair custom: the liquid-glass sheet replaces the opaque sheet background.
+        if (app.lawnchair.glass.GlassSearch.isActive()) return;
         final View panel = mBottomSheetBackground;
         final boolean hasBottomSheet = panel.getVisibility() == VISIBLE;
         final float translationY = ((View) panel.getParent()).getTranslationY();

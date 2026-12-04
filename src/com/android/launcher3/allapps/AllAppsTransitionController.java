@@ -239,6 +239,13 @@ public class AllAppsTransitionController
 
     public void setDropFromTop(boolean dropFromTop) {
         mDropFromTop = dropFromTop;
+        // Lawnchair custom: liquid-glass sheet behind search opened this way.
+        if (dropFromTop) app.lawnchair.glass.GlassSearch.onDropFromTop(mLauncher, this);
+    }
+
+    /** Lawnchair custom: the all-apps/search panel (the glass reveals it). */
+    public ActivityAllAppsContainerView<Launcher> getAppsView() {
+        return mAppsView;
     }
 
     private void applyDropFromTop(float progress) {

@@ -6,6 +6,7 @@ import android.view.ViewConfiguration
 import androidx.lifecycle.lifecycleScope
 import app.lawnchair.LawnchairLauncher
 import app.lawnchair.gestures.config.GestureHandlerConfig
+import app.lawnchair.glass.GlassSearch
 import app.lawnchair.preferences2.PreferenceManager2
 import com.android.launcher3.AbstractFloatingView
 import com.android.launcher3.LauncherState
@@ -28,6 +29,8 @@ class VerticalSwipeTouchController(
 
     private var overrideSwipeUp = false
     private var overrideSwipeDown = false
+    // Lawnchair custom: swipe down = open app search -> the liquid glass follows the finger.
+    private var swipeDownIsAppSearch = false
     private var overrideTwoFingerSwipeUp = false
     private var overrideTwoFingerSwipeDown = false
 
@@ -55,7 +58,10 @@ class VerticalSwipeTouchController(
                 .onEach { overrideSwipeUp = it != prefs.swipeUpGestureHandler.defaultValue && it !is GestureHandlerConfig.OpenAppDrawer }
                 .launchIn(this)
             prefs.swipeDownGestureHandler.get()
-                .onEach { overrideSwipeDown = it != prefs.swipeDownGestureHandler.defaultValue && it !is GestureHandlerConfig.OpenNotifications }
+                .onEach {
+                    overrideSwipeDown = it != prefs.swipeDownGestureHandler.defaultValue && it !is GestureHandlerConfig.OpenNotifications
+                    swipeDownIsAppSearch = it is GestureHandlerConfig.OpenAppSearch
+                }
                 .launchIn(this)
             // Override when a custom gesture handler is configured, as launcher does not handle these by default
             prefs.twoFingerSwipeUpGestureHandler.get()
@@ -135,6 +141,14 @@ class VerticalSwipeTouchController(
         val dx = displacement.x.absoluteValue
         val dy = displacement.y.absoluteValue
         val predominantlyVertical = dy >= minVerticalDistance && dx <= dy * MAX_HORIZONTAL_RATIO
+        // Lawnchair custom: once a downward app-search swipe commits, the glass takes the finger
+        // and decides on release (GlassSearch.onFingerEnd) instead of firing on velocity.
+        if (swipeDownIsAppSearch && maxPointerCount < 2 &&
+            (GlassSearch.isFingerActive() || (predominantlyVertical && displacement.y > 0)) &&
+            GlassSearch.onFingerDrag(launcher, motionEvent)
+        ) {
+            return true
+        }
         if (predominantlyVertical && velocity.absoluteValue > TRIGGER_VELOCITY) {
             triggered = true
             val effectivePointerCount = if (maxPointerCount >= 2) 2 else pointerCount
@@ -156,6 +170,7 @@ class VerticalSwipeTouchController(
     }
 
     override fun onDragEnd(velocity: PointF) {
+        if (GlassSearch.isFingerActive()) GlassSearch.onFingerEnd(launcher, velocity.y)
         detector.finishedScrolling()
         maxPointerCount = 0
     }

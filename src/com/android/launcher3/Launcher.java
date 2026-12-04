@@ -2088,6 +2088,8 @@ public class Launcher extends StatefulActivity<LauncherState>
 
     @Override
     public boolean dispatchTouchEvent(MotionEvent ev) {
+        // Lawnchair custom: liquid-glass search (touch point + drag-to-dismiss).
+        if (app.lawnchair.glass.GlassSearch.dispatchTouch(this, ev)) return true;
         switch (ev.getAction()) {
             case MotionEvent.ACTION_DOWN:
                 mTouchInProgress = true;

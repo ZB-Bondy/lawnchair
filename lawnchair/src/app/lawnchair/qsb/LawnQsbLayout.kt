@@ -15,6 +15,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.core.view.children
 import androidx.lifecycle.lifecycleScope
+import app.lawnchair.glass.GlassSearch
 import app.lawnchair.LawnchairLauncher
 import app.lawnchair.animateToAllApps
 import app.lawnchair.launcher
@@ -109,6 +110,8 @@ class LawnQsbLayout(context: Context, attrs: AttributeSet?) : FrameLayout(contex
                                         val searchUiManager = launcher.appsView.searchUiManager
                                         searchUiManager.setDirectFocus(true)
                                         searchUiManager.editText?.showKeyboard()
+                                        // Lawnchair custom: liquid glass rising from the tap point
+                                        GlassSearch.onSearchBarTap(launcher)
                                         launcher.animateToAllApps()
                                     } else {
                                         searchProvider.launch(launcher)

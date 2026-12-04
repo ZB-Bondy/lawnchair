@@ -95,6 +95,8 @@ public class ScrimView extends View implements Insettable {
 
     @Override
     protected void onDraw(Canvas canvas) {
+        // Lawnchair custom: the liquid-glass sheet draws instead of the scrim and the stock sheet.
+        if (app.lawnchair.glass.GlassSearch.isActive()) return;
         super.onDraw(canvas);
         if (mDrawingController != null) {
             mDrawingController.drawOnScrimWithScale(canvas, mHeaderScale);
