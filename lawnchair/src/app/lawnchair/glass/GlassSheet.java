@@ -580,7 +580,33 @@ public class GlassSheet extends View {
     }
 
     /** System wallpaper, cropped to its crop hint and center-filled to the screen like ImageWallpaper. */
+    /**
+     * The home-screen wallpaper as it appears on screen (w x h).
+     * With READ_WALLPAPER_INTERNAL (launcher installed as a privileged app) it is read straight from
+     * WallpaperManager and re-read whenever the wallpaper id changes. Without it, the copy that
+     * ~/glasssearch/sync.sh puts in files/glasssearch/ is used (plus its wp.txt crop, if any).
+     */
     private Bitmap wallpaper(int w, int h) {
+        Context c = getContext();
+        if (c.checkSelfPermission("android.permission.READ_WALLPAPER_INTERNAL")
+                == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            try {
+                android.app.WallpaperManager wm = android.app.WallpaperManager.getInstance(c);
+                int id = wm.getWallpaperId(android.app.WallpaperManager.FLAG_SYSTEM);
+                long st = -2L - id;                                   // never clashes with file mtimes
+                if (wallpaper != null && st == wallpaperStamp && wallpaper.getWidth() == w && wallpaper.getHeight() == h)
+                    return wallpaper;
+                try (android.os.ParcelFileDescriptor pfd = wm.getWallpaperFile(android.app.WallpaperManager.FLAG_SYSTEM)) {
+                    if (pfd != null) {
+                        Bitmap src = BitmapFactory.decodeFileDescriptor(pfd.getFileDescriptor());
+                        if (src != null) {
+                            log("wallpaper #" + id + " read from the system " + src.getWidth() + "x" + src.getHeight());
+                            return fitWallpaper(src, visibleCrop(src, w, h), w, h, st);
+                        }
+                    }
+                }
+            } catch (Throwable t) { log("wallpaper (system): " + t); }
+        }
         File f = new File(dir, "wallpaper.png");
         long st = f.lastModified();
         if (st == 0) return null;
@@ -589,27 +615,46 @@ public class GlassSheet extends View {
         try {
             Bitmap src = BitmapFactory.decodeFile(f.getPath());
             if (src == null) return null;
-            Rect crop = new Rect(0, 0, src.getWidth(), src.getHeight());
+            Rect crop = visibleCrop(src, w, h);
             try {
                 String[] v = new String(Files.readAllBytes(new File(dir, "wp.txt").toPath())).trim().split("\\s+");
                 Rect r = new Rect(Integer.parseInt(v[0]), Integer.parseInt(v[1]), Integer.parseInt(v[2]), Integer.parseInt(v[3]));
-                if (r.width() > 0 && r.height() > 0 && crop.contains(r)) crop = r;
+                if (r.width() > 0 && r.height() > 0 && new Rect(0, 0, src.getWidth(), src.getHeight()).contains(r)) crop = r;
             } catch (Throwable ignored) {}
-            float scale = Math.max(w / (float) crop.width(), h / (float) crop.height());
-            float dw = crop.width() * scale, dh = crop.height() * scale;
-            float dx = (w - dw) / 2f + (float) cfg.optDouble("wallpaperOffsetX", 0);
-            float dy = (h - dh) / 2f;
-            Bitmap out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
-            Paint p = new Paint(Paint.FILTER_BITMAP_FLAG);
-            new Canvas(out).drawBitmap(src, crop, new RectF(dx, dy, dx + dw, dy + dh), p);
-            src.recycle();
-            wallpaper = out;
-            wallpaperStamp = st;
-            return out;
+            return fitWallpaper(src, crop, w, h, st);
         } catch (Throwable t) {
             log("wallpaper: " + t);
             return null;
         }
+    }
+
+    /**
+     * The part of the wallpaper the system shows on the home screen: centred, cut to the screen's
+     * aspect ratio, then zoomed in by `wallpaperZoom` (measured on a Pixel: 1.103; it matched a
+     * screenshot-fitted crop to within 1px).
+     */
+    private Rect visibleCrop(Bitmap src, int w, int h) {
+        float sw = src.getWidth(), sh = src.getHeight();
+        float aspect = w / (float) h;
+        float cw = Math.min(sw, sh * aspect), ch = cw / aspect;
+        float zoom = (float) Math.max(1.0, cfg.optDouble("wallpaperZoom", 1.1028));
+        cw /= zoom; ch /= zoom;
+        float cx = sw / 2f, cy = sh / 2f;
+        return new Rect(Math.round(cx - cw / 2f), Math.round(cy - ch / 2f), Math.round(cx + cw / 2f), Math.round(cy + ch / 2f));
+    }
+
+    private Bitmap fitWallpaper(Bitmap src, Rect crop, int w, int h, long stamp) {
+        float scale = Math.max(w / (float) crop.width(), h / (float) crop.height());
+        float dw = crop.width() * scale, dh = crop.height() * scale;
+        float dx = (w - dw) / 2f + (float) cfg.optDouble("wallpaperOffsetX", 0);
+        float dy = (h - dh) / 2f;
+        Bitmap out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        Paint p = new Paint(Paint.FILTER_BITMAP_FLAG);
+        new Canvas(out).drawBitmap(src, crop, new RectF(dx, dy, dx + dw, dy + dh), p);
+        src.recycle();
+        wallpaper = out;
+        wallpaperStamp = stamp;
+        return out;
     }
 
     /** Downscale then 3-pass separable box blur (≈ gaussian). Cheap: runs on a ~1/64-area bitmap. */
