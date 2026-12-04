@@ -428,6 +428,11 @@ public class Hotseat extends FrameLayout implements Insettable {
         InsettableFrameLayout.dispatchInsets(this, insets);
     }
 
+    /** Lawnchair custom: false when the dock is set to show the search bar only. */
+    public boolean areIconsShown() {
+        return PreferenceCacheExtensionsKt.firstCached(preferenceManager2.getDockShowIcons());
+    }
+
     public void setWorkspace(Workspace<?> w) {
         mWorkspace = w;
         for (CellLayout page : getPageLayouts()) {
@@ -555,6 +560,8 @@ public class Hotseat extends FrameLayout implements Insettable {
         int paddingBottom = getPaddingBottom();
 
         DeviceProfile dp = mActivity.getDeviceProfile();
+        int iconsVisibility = areIconsShown() ? VISIBLE : GONE;
+        if (mIconsContainer.getVisibility() != iconsVisibility) mIconsContainer.setVisibility(iconsVisibility);
         mIconsContainer.layout(paddingLeft, paddingTop, width - paddingRight,
                 height - paddingBottom);
 

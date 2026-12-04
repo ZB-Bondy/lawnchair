@@ -900,6 +900,7 @@ public class DeviceProfile {
         boolean isLabelInDock = PreferenceCacheExtensionsKt.firstCached(preferenceManager2.getEnableLabelInDock());
         HotseatMode hotseatMode = PreferenceCacheExtensionsKt.firstCached(preferenceManager2.getHotseatMode());
         boolean isQsbEnable = hotseatMode.getLayoutResourceId() != R.layout.empty_view;
+        boolean showDockIcons = PreferenceCacheExtensionsKt.firstCached(preferenceManager2.getDockShowIcons());
         // Ensure there is enough space for folder icons and vertical centering in dock cells.
         hotseatCellHeightPx = app.lawnchair.util.DockCellSize.calculate(
                 hotseatIconSizePx, iconTextHeight, isLabelInDock, pxFromDp(48, mMetrics));
@@ -928,10 +929,16 @@ public class DeviceProfile {
                     + getHotseatProfile().getQsbVisualHeight()
                     + hotseatBarBottomSpacePx
                     + extraRowsHeight;
+        } else if (!showDockIcons) {
+            // Lawnchair custom: search bar only. Reserve the bar, the space under it and a gap
+            // above it, so the page indicator sits right above the search bar.
+            hotseatBarSizePx = isQsbEnable
+                    ? hotseatQsbSpace + getHotseatProfile().getQsbVisualHeight() + hotseatBarBottomSpacePx
+                    : 0;
         } else {
+            // Lawnchair custom: no search bar = no space reserved for it (icons only).
             hotseatBarSizePx = hotseatIconSizePx
-                    + hotseatQsbSpace
-                    + getHotseatProfile().getQsbVisualHeight()
+                    + (isQsbEnable ? hotseatQsbSpace + getHotseatProfile().getQsbVisualHeight() : 0)
                     + hotseatBarBottomSpacePx
                     + space
                     + extraRowsHeight;
@@ -2053,7 +2060,8 @@ public class DeviceProfile {
         if (isQsbOnTop() || isQsbInline) { // LC-Note: isQsbOnTop
             return hotseatBarBottomSpacePx - (Math.abs(hotseatCellHeightPx - iconSizePx) / 2);
         } else {
-            return hotseatBarSizePx - hotseatCellHeightPx * numHotseatRows;
+            // Lawnchair custom: can't go below 0 when the icon row is hidden (search bar only).
+            return Math.max(0, hotseatBarSizePx - hotseatCellHeightPx * numHotseatRows);
         }
     }
 

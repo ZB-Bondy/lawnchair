@@ -802,6 +802,8 @@
 
     <!-- Dock settings -->
     <string name="show_hotseat_title">Show dock</string>
+    <string name="dock_show_icons">Show icons</string>
+    <string name="dock_show_icons_description">Off: the dock shows only the search bar. Turn the search bar off instead for icons only.</string>
 
     <string name="enable_dock_to_access_qsb_settings">Search bar settings are available when the dock is visible. Tap to show the dock</string>
 

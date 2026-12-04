@@ -230,6 +230,10 @@ public class HotseatPredictionController implements DragController.DragListener,
         if (mPauseFlags != 0) {
             return;
         }
+        // Lawnchair custom: the icon row is hidden (search bar only dock): nothing to fill.
+        if (mLauncher.getHotseat() != null && !mLauncher.getHotseat().areIconsShown()) {
+            return;
+        }
 
         int predictionIndex = 0;
         int numViewsAnimated = 0;

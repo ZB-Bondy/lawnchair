@@ -82,10 +82,18 @@ fun DockPreferences(modifier: Modifier = Modifier) {
             SearchBarPreference(SearchRoute.DOCK_SEARCH)
             GridSettings(prefs, prefs2)
             PreferenceGroup(heading = stringResource(id = R.string.icons)) {
+                val showIconsAdapter = prefs2.dockShowIcons.getAdapter()
                 SwitchPreference(
-                    adapter = prefs2.enableLabelInDock.getAdapter(),
-                    label = stringResource(id = R.string.show_labels),
+                    adapter = showIconsAdapter,
+                    label = stringResource(id = R.string.dock_show_icons),
+                    description = stringResource(id = R.string.dock_show_icons_description),
                 )
+                ExpandAndShrink(visible = showIconsAdapter.state.value) {
+                    SwitchPreference(
+                        adapter = prefs2.enableLabelInDock.getAdapter(),
+                        label = stringResource(id = R.string.show_labels),
+                    )
+                }
             }
         }
     }

@@ -2910,7 +2910,8 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
         // LC-Note: isDragWidget(dragObject) being removed is intended to make placing widget on dock possible 
         
         if (mLauncher.getHotseat() == null
-                || mLauncher.getHotseat().getShortcutsAndWidgets() == null) {
+                || mLauncher.getHotseat().getShortcutsAndWidgets() == null
+                || !mLauncher.getHotseat().areIconsShown()) {
             return false;
         }
         View hotseatIcons = mLauncher.getHotseat().getPagedView();

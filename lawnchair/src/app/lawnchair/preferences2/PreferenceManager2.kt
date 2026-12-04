@@ -310,6 +310,13 @@ class PreferenceManager2 @Inject constructor(
         defaultValue = context.resources.getBoolean(R.bool.config_default_show_hotseat),
     )
 
+    // Lawnchair custom: dock icon row on/off. With the search bar setting this gives
+    // icons + search, icons only (search bar off) or search only (icons off).
+    val dockShowIcons = preference(
+        key = booleanPreferencesKey(name = "dock_show_icons"),
+        defaultValue = true,
+    )
+
     val hotseatQsbProvider = preference(
         key = stringPreferencesKey(name = "dock_search_bar_provider"),
         defaultValue = getRemoteDefault("dock_search_bar_provider")?.let {
@@ -918,6 +925,15 @@ class PreferenceManager2 @Inject constructor(
             .launchIn(scope)
 
         isHotseatEnabled.get()
+            .drop(1)
+            .distinctUntilChanged()
+            .onEach {
+                reloadHelper.recreate()
+                reloadHelper.reloadGrid()
+            }
+            .launchIn(scope)
+
+        dockShowIcons.get()
             .drop(1)
             .distinctUntilChanged()
             .onEach {
